@@ -1,0 +1,6 @@
+{
+  "name": "Vikas Mitra",
+  "description": "AI Financial Advisory for Rural Micro-Entrepreneurs - Voice-first ledger digitizer, credit readiness, and scheme matching for Smart India Hackathon 2026",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
