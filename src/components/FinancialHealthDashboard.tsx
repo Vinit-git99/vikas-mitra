@@ -14,7 +14,9 @@ import {
   CheckCircle2,
   Info,
   ChevronDown,
-  X
+  X,
+  Calculator,
+  Sliders
 } from "lucide-react";
 
 interface FinancialHealthDashboardProps {
@@ -35,6 +37,18 @@ export const FinancialHealthDashboard: React.FC<FinancialHealthDashboardProps> =
   onGoToReport,
 }) => {
   const [activeMetricModal, setActiveMetricModal] = useState<string | null>(null);
+  const [simulatedLoanAmount, setSimulatedLoanAmount] = useState(150000);
+  const [simulatedTenureMonths, setSimulatedTenureMonths] = useState(36);
+
+  // Loan Affordability Simulation calculations
+  const simRate = 0.10 / 12; // 10% p.a.
+  const simEmi = Math.round(
+    (simulatedLoanAmount * simRate * Math.pow(1 + simRate, simulatedTenureMonths)) /
+      (Math.pow(1 + simRate, simulatedTenureMonths) - 1)
+  );
+  const simTotalEmi = snapshot.debtService + simEmi;
+  const simNewDscr = simTotalEmi > 0 ? Number((snapshot.grossProfit / simTotalEmi).toFixed(2)) : 0;
+  const simRemainingCashFlow = snapshot.grossProfit - simTotalEmi;
 
   // Helper for credit readiness colors
   const getCategoryTheme = (cat: FinancialSnapshot["readinessCategory"]) => {
@@ -421,6 +435,160 @@ export const FinancialHealthDashboard: React.FC<FinancialHealthDashboardProps> =
               <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
               <span>Ask Vikas Mitra: "Can I afford another loan?"</span>
             </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Interactive What-If Loan Affordability Simulator */}
+      <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 text-white p-6 sm:p-7 rounded-2xl border border-slate-800 shadow-sm space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold">
+              <Calculator className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-white font-serif">
+                {language === "en" ? "Interactive Loan Affordability & EMI Simulator" : "लोन और ईएमआई क्षमता कैलकुलेटर"}
+              </h3>
+              <p className="text-xs text-slate-400">
+                {language === "en"
+                  ? "Test what happens to your cash flow and DSCR before applying at the bank"
+                  : "बैंक जाने से पहले देखें कि नया लोन लेने पर आपकी बचत और ईएमआई पर क्या असर होगा"}
+              </p>
+            </div>
+          </div>
+
+          <span className="text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-3 py-1 rounded-full self-start sm:self-auto">
+            Mudra Kishore 10% p.a.
+          </span>
+        </div>
+
+        {/* Sliders and Metrics */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+          {/* Controls */}
+          <div className="space-y-4">
+            <div>
+              <div className="flex justify-between text-xs font-bold text-slate-300 mb-1.5">
+                <span className="flex items-center gap-1.5">
+                  <Sliders className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Desired New Loan Amount:</span>
+                </span>
+                <span className="text-emerald-400 font-extrabold text-sm">{formatINR(simulatedLoanAmount)}</span>
+              </div>
+              <input
+                type="range"
+                min={20000}
+                max={500000}
+                step={10000}
+                value={simulatedLoanAmount}
+                onChange={(e) => setSimulatedLoanAmount(Number(e.target.value))}
+                className="w-full accent-emerald-500 bg-slate-800 h-2 rounded-lg cursor-pointer"
+              />
+              <div className="flex justify-between text-[10px] text-slate-400 mt-1">
+                <span>₹20,000 (Shishu)</span>
+                <span>₹2,50,000</span>
+                <span>₹5,00,000 (Kishore)</span>
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between text-xs font-bold text-slate-300 mb-1.5">
+                <span>Repayment Tenure (Months):</span>
+                <span className="text-emerald-400 font-extrabold text-sm">{simulatedTenureMonths} Months ({(simulatedTenureMonths / 12).toFixed(1)} Yrs)</span>
+              </div>
+              <input
+                type="range"
+                min={12}
+                max={60}
+                step={6}
+                value={simulatedTenureMonths}
+                onChange={(e) => setSimulatedTenureMonths(Number(e.target.value))}
+                className="w-full accent-emerald-500 bg-slate-800 h-2 rounded-lg cursor-pointer"
+              />
+              <div className="flex justify-between text-[10px] text-slate-400 mt-1">
+                <span>1 Year (12m)</span>
+                <span>3 Years (36m)</span>
+                <span>5 Years (60m)</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Results Card */}
+          <div className="bg-slate-800/80 p-5 rounded-xl border border-slate-700/80 space-y-3">
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="p-2.5 bg-slate-900/60 rounded-lg border border-slate-800">
+                <span className="text-slate-400 block text-[10px] uppercase font-bold">New Monthly EMI:</span>
+                <span className="text-base font-extrabold text-white">{formatINR(simEmi)}/mo</span>
+              </div>
+              <div className="p-2.5 bg-slate-900/60 rounded-lg border border-slate-800">
+                <span className="text-slate-400 block text-[10px] uppercase font-bold">Total EMI (Old + New):</span>
+                <span className="text-base font-extrabold text-amber-300">{formatINR(simTotalEmi)}/mo</span>
+              </div>
+              <div className="p-2.5 bg-slate-900/60 rounded-lg border border-slate-800">
+                <span className="text-slate-400 block text-[10px] uppercase font-bold">Projected DSCR:</span>
+                <span className={`text-base font-extrabold ${simNewDscr >= 1.5 ? "text-emerald-400" : simNewDscr >= 1.2 ? "text-amber-400" : "text-red-400"}`}>
+                  {simNewDscr.toFixed(2)}x
+                </span>
+              </div>
+              <div className="p-2.5 bg-slate-900/60 rounded-lg border border-slate-800">
+                <span className="text-slate-400 block text-[10px] uppercase font-bold">Remaining Buffer:</span>
+                <span className="text-base font-extrabold text-blue-300">{formatINR(simRemainingCashFlow)}/mo</span>
+              </div>
+            </div>
+
+            {/* Verdict */}
+            <div className={`p-3 rounded-lg text-xs border ${
+              simNewDscr >= 1.5
+                ? "bg-emerald-950/40 border-emerald-500/30 text-emerald-200"
+                : simNewDscr >= 1.2
+                ? "bg-amber-950/40 border-amber-500/30 text-amber-200"
+                : "bg-red-950/40 border-red-500/30 text-red-200"
+            }`}>
+              {simNewDscr >= 1.5 ? (
+                <div className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                  <p>
+                    <strong>High Approval Probability:</strong> Even after servicing ₹{simTotalEmi.toLocaleString()} total EMI, your shop retains ₹{simRemainingCashFlow.toLocaleString()} monthly cash buffer. Meets bank benchmarks comfortably.
+                  </p>
+                </div>
+              ) : simNewDscr >= 1.2 ? (
+                <div className="flex items-start gap-2">
+                  <Info className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                  <p>
+                    <strong>Manageable with Longer Tenure:</strong> The debt service ratio is {simNewDscr}x. To increase bank comfort, increase tenure to 48-60 months or apply for a slightly lower loan amount.
+                  </p>
+                </div>
+              ) : (
+                <div className="flex items-start gap-2">
+                  <Info className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                  <p>
+                    <strong>High Debt Load:</strong> Total EMI exceeds 80% of net margin. We recommend starting with a smaller ₹50,000 Shishu tranche first to avoid cash crunch.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                id="btn-ask-sim-advisor"
+                onClick={() => onGoToAdvisor(`Can I take a loan of ₹${simulatedLoanAmount.toLocaleString()} for ${simulatedTenureMonths} months? My new EMI will be ₹${simEmi}.`)}
+                className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Ask Advisor About This Loan</span>
+              </button>
+
+              <button
+                type="button"
+                id="btn-sim-prep-dossier"
+                onClick={onGoToReport}
+                className="py-2 px-3 bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs rounded-lg flex items-center gap-1 transition-colors cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>Dossier</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

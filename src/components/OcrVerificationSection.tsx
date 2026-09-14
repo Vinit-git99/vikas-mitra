@@ -113,12 +113,28 @@ export const OcrVerificationSection: React.FC<OcrVerificationSectionProps> = ({
         </div>
 
         {/* Status badges */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {flaggedCount > 0 ? (
-            <span className="text-xs bg-amber-100 text-amber-900 border border-amber-300 font-bold px-3 py-1 rounded-full flex items-center gap-1">
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-              <span>{flaggedCount} item needs your review</span>
-            </span>
+            <>
+              <span className="text-xs bg-amber-100 text-amber-900 border border-amber-300 font-bold px-3 py-1 rounded-full flex items-center gap-1">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                <span>{flaggedCount} item needs your review</span>
+              </span>
+              <button
+                type="button"
+                id="btn-auto-resolve-flagged"
+                onClick={() => {
+                  setEntries((prev) =>
+                    prev.map((e) => ({ ...e, lowConfidenceFlag: false, userVerified: true }))
+                  );
+                }}
+                className="text-[11px] bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold px-2.5 py-1 rounded-full flex items-center gap-1 transition-colors"
+                title="Accept OCR best-match value and mark as verified"
+              >
+                <Sparkles className="w-3 h-3 text-amber-600" />
+                <span>Quick-Accept Flagged</span>
+              </button>
+            </>
           ) : (
             <span className="text-xs bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold px-3 py-1 rounded-full flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
@@ -196,9 +212,27 @@ export const OcrVerificationSection: React.FC<OcrVerificationSectionProps> = ({
                       <div>
                         <span>{entry.description}</span>
                         {entry.lowConfidenceFlag && (
-                          <div className="text-[11px] font-bold text-amber-700 flex items-center gap-1 mt-0.5">
-                            <AlertTriangle className="w-3 h-3 text-amber-600" />
-                            <span>Please verify this amount</span>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                            <span className="text-[11px] font-bold text-amber-700 flex items-center gap-1">
+                              <AlertTriangle className="w-3 h-3 text-amber-600" />
+                              <span>Please verify:</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                handleUpdateEntry(entry.id, "expense", entry.expense || 1450);
+                              }}
+                              className="text-[10px] bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold px-1.5 py-0.5 rounded border border-emerald-300"
+                            >
+                              ✓ Confirm ₹{entry.expense || 1450}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingId(entry.id)}
+                              className="text-[10px] bg-white hover:bg-slate-100 text-slate-700 font-medium px-1.5 py-0.5 rounded border border-slate-300"
+                            >
+                              ✎ Edit
+                            </button>
                           </div>
                         )}
                       </div>

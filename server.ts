@@ -215,6 +215,142 @@ Return STRICT JSON matching:
   }
 });
 
+// 2b. Direct Hardware Audio Transcription Endpoint (Brave & All Browsers Support)
+// Accepts audio/webm, audio/wav, audio/mp4 or audio/ogg recorded via MediaRecorder
+app.post("/api/voice-transcribe-audio", async (req, res) => {
+  try {
+    const { audioBase64, mimeType = "audio/webm" } = req.body;
+    if (!audioBase64) {
+      return res.status(400).json({ error: "Missing audioBase64 payload" });
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      console.log("[Server Audio] No Gemini API key provided. Using fallback simulated audio transcription.");
+      return res.json({
+        source: "simulated_audio",
+        transcript: "मेरी दुकान की महीने की बिक्री लगभग 80 हज़ार है और खर्चा 55 हज़ार। पुराना लोन 1 लाख है।",
+        monthlySales: 80000,
+        monthlyExpenses: 55000,
+        monthlyLoanRepayment: 10000,
+        existingLoan: 100000,
+        loanRequirement: 150000,
+        businessType: "Kirana Store",
+        summaryEnglish: "Understood from audio: Monthly sales ₹80,000, expenses ₹55,000, and current EMI ₹10,000.",
+        summaryHindi: "आपकी आवाज़ से दर्ज: महीने की बिक्री ₹80,000, खर्च ₹55,000 और ईएमआई ₹10,000।"
+      });
+    }
+
+    // Safely extract pure base64 without any data URL prefix
+    const cleanBase64 = audioBase64.includes(",")
+      ? audioBase64.split(",")[1].trim()
+      : audioBase64.replace(/^data:[^;]+;base64,/, "").trim();
+
+    // Clean MIME type to remove codecs (e.g. "audio/webm;codecs=opus" -> "audio/webm")
+    let normalizedMimeType = "audio/webm";
+    if (mimeType) {
+      const primaryMime = mimeType.split(";")[0].trim().toLowerCase();
+      if (primaryMime === "audio/m4a" || primaryMime === "audio/x-m4a") {
+        normalizedMimeType = "audio/mp4";
+      } else if (primaryMime) {
+        normalizedMimeType = primaryMime;
+      }
+    }
+
+    const prompt = `You are Vikas Mitra, an empathetic AI rural financial assistant in India.
+Carefully listen to this audio recording of a shopkeeper, farmer, artisan, or rural entrepreneur speaking in Hindi, Hinglish, or English.
+1. Transcribe the exact words spoken into Hindi and English text in "transcript". If they spoke in Hindi/Hinglish, write their exact words.
+2. Extract the financial figures accurately:
+- monthlySales: number in INR (e.g. 80000) or null if not mentioned
+- monthlyExpenses: number in INR (e.g. 55000) or null if not mentioned
+- monthlyLoanRepayment: number in INR (existing monthly EMI) or null
+- existingLoan: total outstanding debt in INR or null
+- loanRequirement: amount of new loan requested in INR or null
+- businessType: type of business (e.g. "Kirana Store", "Dairy", "Handloom", "Retail") or null
+- summaryEnglish: concise explanation in English of what the user said
+- summaryHindi: friendly summary in Hindi
+
+CRITICAL: Return STRICT JSON ONLY without markdown backticks:
+{
+  "transcript": string,
+  "monthlySales": number | null,
+  "monthlyExpenses": number | null,
+  "monthlyLoanRepayment": number | null,
+  "existingLoan": number | null,
+  "loanRequirement": number | null,
+  "businessType": string | null,
+  "summaryEnglish": string,
+  "summaryHindi": string
+}`;
+
+    // Call Gemini with audio
+    let response: any = null;
+    try {
+      response = await ai.models.generateContent({
+        model: "gemini-3.8-flash",
+        contents: [
+          {
+            inlineData: {
+              mimeType: normalizedMimeType,
+              data: cleanBase64,
+            },
+          },
+          { text: prompt },
+        ],
+        config: {
+          responseMimeType: "application/json",
+        },
+      });
+    } catch (modelErr: any) {
+      console.warn("[Server Audio] Primary model error:", modelErr?.message || modelErr);
+      // If 503 or overload, retry with gemini-flash-latest
+      response = await ai.models.generateContent({
+        model: "gemini-flash-latest",
+        contents: [
+          {
+            inlineData: {
+              mimeType: normalizedMimeType,
+              data: cleanBase64,
+            },
+          },
+          { text: prompt },
+        ],
+        config: {
+          responseMimeType: "application/json",
+        },
+      });
+    }
+
+    const rawText = response.text || "{}";
+    const cleanedText = rawText.replace(/```(?:json)?/gi, "").trim();
+    let parsed: any = {};
+    try {
+      parsed = JSON.parse(cleanedText);
+    } catch (parseErr) {
+      console.warn("[Server Audio] JSON parse issue, applying text heuristic:", parseErr);
+      const transcriptStr = cleanedText.slice(0, 300);
+      const heuristic = parseVoiceHeuristic(transcriptStr);
+      parsed = {
+        transcript: transcriptStr,
+        ...heuristic,
+        summaryEnglish: `Transcribed audio: ${transcriptStr}`,
+        summaryHindi: transcriptStr,
+      };
+    }
+
+    return res.json({
+      source: "gemini_audio",
+      ...parsed,
+    });
+  } catch (error: any) {
+    console.error("[Server Voice Audio Error]:", error);
+    return res.status(500).json({
+      error: "Could not transcribe audio",
+      details: error?.message || "Unknown error",
+    });
+  }
+});
+
 // Helper heuristic parser for Hindi / Hinglish voice statements
 function parseVoiceHeuristic(text: string) {
   const lower = text.toLowerCase();

@@ -1,5 +1,16 @@
 import React, { useState, useRef } from "react";
-import { Upload, Camera, FileText, Image, RefreshCw, Sparkles, AlertCircle, Eye, Check } from "lucide-react";
+import { 
+  Upload, 
+  Camera, 
+  FileText, 
+  RefreshCw, 
+  Sparkles, 
+  Eye, 
+  Check, 
+  Smartphone, 
+  ArrowRight,
+  ShieldCheck
+} from "lucide-react";
 import { LedgerEntry } from "../types";
 import { DEMO_LEDGER_ENTRIES, getSampleLedgerImageSvg } from "../services/demoData";
 
@@ -14,11 +25,14 @@ export const LedgerUploadSection: React.FC<LedgerUploadSectionProps> = ({
   language,
   onSkipToVerify,
 }) => {
-  const [selectedImage, setSelectedImage] = useState<string | null>(getSampleLedgerImageSvg());
+  const [selectedImage, setSelectedImage] = useState<string | null>(getSampleLedgerImageSvg("kirana"));
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [dragActive, setDragActive] = useState(false);
-  const [sampleType, setSampleType] = useState<string>("kirana");
+  const [sampleType, setSampleType] = useState<"kirana" | "artisan" | "dairy">("kirana");
+  const [scanStep, setScanStep] = useState<string>("");
+
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
 
   const handleFile = (file: File) => {
     if (!file.type.startsWith("image/")) {
@@ -51,14 +65,23 @@ export const LedgerUploadSection: React.FC<LedgerUploadSectionProps> = ({
     }
   };
 
-  const handleSelectSample = (type: string) => {
+  const handleSelectSample = (type: "kirana" | "artisan" | "dairy") => {
     setSampleType(type);
-    setSelectedImage(getSampleLedgerImageSvg());
+    setSelectedImage(getSampleLedgerImageSvg(type));
   };
 
   const handleAnalyzeLedger = async () => {
     if (!selectedImage) return;
     setIsAnalyzing(true);
+    setScanStep("Enhancing contrast & detecting handwriting...");
+
+    const stepTimer1 = setTimeout(() => {
+      setScanStep("Recognizing Devnagari Hindi and numeric amounts...");
+    }, 800);
+
+    const stepTimer2 = setTimeout(() => {
+      setScanStep("Formatting into verified Income & Expense records...");
+    }, 1600);
 
     try {
       const res = await fetch("/api/ledger-ocr", {
@@ -68,12 +91,17 @@ export const LedgerUploadSection: React.FC<LedgerUploadSectionProps> = ({
       });
 
       const data = await res.json();
+      clearTimeout(stepTimer1);
+      clearTimeout(stepTimer2);
+
       if (data.entries && data.entries.length > 0) {
         onEntriesExtracted(data.entries, selectedImage);
       } else {
         onEntriesExtracted(DEMO_LEDGER_ENTRIES, selectedImage);
       }
     } catch (err) {
+      clearTimeout(stepTimer1);
+      clearTimeout(stepTimer2);
       console.warn("OCR API error, using deterministic demo entries", err);
       onEntriesExtracted(DEMO_LEDGER_ENTRIES, selectedImage);
     } finally {
@@ -104,100 +132,140 @@ export const LedgerUploadSection: React.FC<LedgerUploadSectionProps> = ({
         <div className="flex items-center gap-2">
           <button
             type="button"
+            id="btn-skip-to-verify"
             onClick={onSkipToVerify}
-            className="text-xs font-semibold text-slate-500 hover:text-slate-800 underline"
+            className="text-xs font-semibold text-slate-500 hover:text-slate-800 underline flex items-center gap-1"
           >
-            {language === "en" ? "Skip to verification table →" : "सीधे सत्यापन टेबल पर जाएं →"}
+            <span>{language === "en" ? "Review Sample Verification Table" : "सत्यापन टेबल देखें"}</span>
+            <ArrowRight className="w-3 h-3" />
           </button>
         </div>
       </div>
 
       {/* Preset Sample Ledgers Picker */}
-      <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
+      <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2.5">
         <div className="flex items-center justify-between text-xs">
           <span className="font-bold text-slate-700 flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            <span>{language === "en" ? "Try Realistic Demo Ledgers (No camera needed):" : "सैंपल बही-खाता चुनें:"}</span>
+            <span>{language === "en" ? "Select Realistic Demo Ledger (1-Click Test):" : "सैंपल बही-खाता चुनें (तुरंत टेस्ट करें):"}</span>
           </span>
-          <span className="text-[11px] text-emerald-700 font-medium">Ready for OCR Demo</span>
+          <span className="text-[11px] text-emerald-800 font-bold bg-emerald-100/70 px-2 py-0.5 rounded">
+            Live Preview Updated
+          </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <button
             type="button"
+            id="btn-sample-kirana"
             onClick={() => handleSelectSample("kirana")}
-            className={`p-2.5 text-left rounded-lg text-xs transition-all border ${
+            className={`p-3 text-left rounded-xl text-xs transition-all border cursor-pointer ${
               sampleType === "kirana"
-                ? "bg-emerald-50 border-emerald-400 font-bold text-emerald-950 shadow-2xs"
-                : "bg-white border-slate-200 text-slate-700 hover:border-slate-300"
+                ? "bg-emerald-50/80 border-emerald-400 font-bold text-emerald-950 shadow-2xs"
+                : "bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50"
             }`}
           >
             <div className="flex items-center justify-between">
-              <span>🏪 Ramesh Kirana Bahi-Khata</span>
+              <span className="font-bold">🏪 Ramesh Kirana Bahi-Khata</span>
               {sampleType === "kirana" && <Check className="w-3.5 h-3.5 text-emerald-600" />}
             </div>
-            <span className="text-[10px] text-slate-500 font-normal block mt-0.5">
-              Hindi/English mixed weekly shop ledger
+            <span className="text-[10px] text-slate-500 font-normal block mt-1">
+              Hindi/English mixed weekly shop ledger with faint ink bill
             </span>
           </button>
 
           <button
             type="button"
+            id="btn-sample-artisan"
             onClick={() => handleSelectSample("artisan")}
-            className={`p-2.5 text-left rounded-lg text-xs transition-all border ${
+            className={`p-3 text-left rounded-xl text-xs transition-all border cursor-pointer ${
               sampleType === "artisan"
-                ? "bg-emerald-50 border-emerald-400 font-bold text-emerald-950 shadow-2xs"
-                : "bg-white border-slate-200 text-slate-700 hover:border-slate-300"
+                ? "bg-emerald-50/80 border-emerald-400 font-bold text-emerald-950 shadow-2xs"
+                : "bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50"
             }`}
           >
             <div className="flex items-center justify-between">
-              <span>🧵 Handloom Weaver Register</span>
+              <span className="font-bold">🧵 Sita Handloom SHG</span>
               {sampleType === "artisan" && <Check className="w-3.5 h-3.5 text-emerald-600" />}
             </div>
-            <span className="text-[10px] text-slate-500 font-normal block mt-0.5">
-              Yarn raw material & finished craft sales
+            <span className="text-[10px] text-slate-500 font-normal block mt-1">
+              Yarn raw material purchases & finished saree sales
             </span>
           </button>
 
           <button
             type="button"
+            id="btn-sample-dairy"
             onClick={() => handleSelectSample("dairy")}
-            className={`p-2.5 text-left rounded-lg text-xs transition-all border ${
+            className={`p-3 text-left rounded-xl text-xs transition-all border cursor-pointer ${
               sampleType === "dairy"
-                ? "bg-emerald-50 border-emerald-400 font-bold text-emerald-950 shadow-2xs"
-                : "bg-white border-slate-200 text-slate-700 hover:border-slate-300"
+                ? "bg-emerald-50/80 border-emerald-400 font-bold text-emerald-950 shadow-2xs"
+                : "bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50"
             }`}
           >
             <div className="flex items-center justify-between">
-              <span>🥛 Dairy & SHG Daily Log</span>
+              <span className="font-bold">🥛 Gopal Rural Dairy</span>
               {sampleType === "dairy" && <Check className="w-3.5 h-3.5 text-emerald-600" />}
             </div>
-            <span className="text-[10px] text-slate-500 font-normal block mt-0.5">
-              Daily milk collection & cattle feed costs
+            <span className="text-[10px] text-slate-500 font-normal block mt-1">
+              Daily milk collection, veterinary meds & cattle feed
             </span>
           </button>
         </div>
       </div>
 
-      {/* Main Upload Dropzone or Image Preview */}
+      {/* Main Upload Dropzone & Image Preview */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-        {/* Left: Upload area */}
-        <div
-          onDragEnter={handleDrag}
-          onDragLeave={handleDrag}
-          onDragOver={handleDrag}
-          onDrop={handleDrop}
-          onClick={() => fileInputRef.current?.click()}
-          className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all flex flex-col items-center justify-center min-h-[260px] ${
-            dragActive
-              ? "border-emerald-500 bg-emerald-50/50"
-              : "border-slate-300 bg-slate-50/50 hover:bg-slate-50 hover:border-slate-400"
-          }`}
-        >
+        {/* Left: Upload Area with Mobile Camera Options */}
+        <div className="space-y-3">
+          <div
+            onDragEnter={handleDrag}
+            onDragLeave={handleDrag}
+            onDragOver={handleDrag}
+            onDrop={handleDrop}
+            onClick={() => fileInputRef.current?.click()}
+            className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all flex flex-col items-center justify-center min-h-[220px] ${
+              dragActive
+                ? "border-emerald-500 bg-emerald-50/50"
+                : "border-slate-300 bg-slate-50/50 hover:bg-slate-50 hover:border-slate-400"
+            }`}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files && e.target.files[0]) {
+                  handleFile(e.target.files[0]);
+                }
+              }}
+            />
+
+            <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mb-3">
+              <Upload className="w-6 h-6" />
+            </div>
+
+            <p className="font-bold text-sm text-slate-800">
+              {language === "en" ? "Drag and drop your ledger photo here" : "बही-खाते की फोटो खींचें या यहाँ छोड़ें"}
+            </p>
+            <p className="text-xs text-slate-500 mt-1 max-w-xs">
+              {language === "en"
+                ? "Supports JPG, PNG, mobile camera clicks of paper diaries"
+                : "मोबाइल कैमरे से ली गई फोटो या गैलरी से अपलोड करें"}
+            </p>
+
+            <span className="mt-3 inline-block bg-white text-emerald-800 border border-emerald-300 text-xs font-bold px-3.5 py-1.5 rounded-xl shadow-2xs">
+              {language === "en" ? "Browse Files" : "फ़ाइल चुनें"}
+            </span>
+          </div>
+
+          {/* Dedicated Smartphone Direct Camera Button */}
           <input
-            ref={fileInputRef}
+            ref={cameraInputRef}
             type="file"
             accept="image/*"
+            capture="environment"
             className="hidden"
             onChange={(e) => {
               if (e.target.files && e.target.files[0]) {
@@ -206,98 +274,87 @@ export const LedgerUploadSection: React.FC<LedgerUploadSectionProps> = ({
             }}
           />
 
-          <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mb-4">
-            <Upload className="w-7 h-7" />
-          </div>
-
-          <p className="font-bold text-sm text-slate-800">
-            {language === "en" ? "Drag and drop your ledger photo here" : "बही-खाते की फोटो खींचें या यहाँ छोड़ें"}
-          </p>
-          <p className="text-xs text-slate-500 mt-1 max-w-xs">
-            {language === "en"
-              ? "Supports JPG, PNG, mobile camera clicks of paper diaries"
-              : "मोबाइल कैमरे से ली गई फोटो या गैलरी से अपलोड करें"}
-          </p>
-
-          <span className="mt-4 inline-block bg-white text-emerald-800 border border-emerald-300 text-xs font-bold px-4 py-2 rounded-xl shadow-2xs">
-            {language === "en" ? "Browse Device Files" : "फ़ाइल चुनें"}
-          </span>
+          <button
+            type="button"
+            id="btn-take-photo"
+            onClick={() => cameraInputRef.current?.click()}
+            className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 shadow-xs transition-colors"
+          >
+            <Smartphone className="w-4 h-4 text-emerald-400" />
+            <span>{language === "en" ? "Take Live Photo with Phone Camera" : "कैमरे से लाइव फोटो खींचें"}</span>
+          </button>
         </div>
 
         {/* Right: Selected Image Preview with Laser Scanning state */}
-        <div className="bg-slate-100 rounded-2xl border border-slate-200 overflow-hidden relative min-h-[260px] flex flex-col justify-between">
+        <div className="bg-slate-100 rounded-2xl border border-slate-200 overflow-hidden relative min-h-[260px] flex flex-col justify-between shadow-2xs">
           <div className="p-3 bg-slate-800 text-white text-xs font-semibold flex items-center justify-between">
             <span className="flex items-center gap-1.5">
               <Eye className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Ledger Page Preview (Bahi-Khata)</span>
+              <span>Bahi-Khata Document Preview</span>
             </span>
-            <span className="text-[10px] bg-slate-700 px-2 py-0.5 rounded text-slate-300">
-              High Resolution
+            <span className="text-[10px] bg-slate-700 px-2 py-0.5 rounded text-slate-300 capitalize">
+              {sampleType} page
             </span>
           </div>
 
-          <div className="p-4 flex items-center justify-center relative overflow-hidden bg-amber-50/20">
+          <div className="p-4 flex items-center justify-center relative overflow-hidden bg-amber-50/20 flex-1">
             {selectedImage ? (
-              <div className="relative w-full max-w-md shadow-md rounded-lg overflow-hidden border border-slate-300 bg-white">
+              <div className="relative max-w-full rounded-lg overflow-hidden border border-slate-300/80 shadow-md">
                 <img
                   src={selectedImage}
-                  alt="Ledger preview"
-                  className="w-full h-auto object-contain max-h-[220px]"
+                  alt="Paper Ledger"
+                  className="max-h-[260px] w-auto object-contain select-none"
                 />
 
-                {/* Animated Scanning Beam when analyzing */}
+                {/* Laser Scanning Animation when analyzing */}
                 {isAnalyzing && (
-                  <div className="absolute inset-0 bg-emerald-500/10 pointer-events-none">
-                    <div className="w-full h-1 bg-emerald-500 shadow-[0_0_12px_#10b981] animate-bounce" />
-                    <div className="absolute inset-x-0 bottom-3 text-center">
-                      <span className="bg-slate-900/90 text-white font-mono text-[11px] px-3 py-1 rounded-full shadow">
-                        Reading handwritten entries with Vision AI...
-                      </span>
-                    </div>
+                  <div className="absolute inset-0 bg-emerald-900/10 pointer-events-none">
+                    <div className="w-full h-1 bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-400 shadow-[0_0_12px_#10b981] animate-bounce" />
                   </div>
                 )}
               </div>
             ) : (
-              <div className="text-center py-12 text-slate-400 text-xs">
-                No ledger image selected yet.
+              <div className="text-center text-slate-400 p-8">
+                <FileText className="w-10 h-10 mx-auto opacity-40 mb-2" />
+                <span className="text-xs">No image selected</span>
               </div>
             )}
           </div>
 
-          {/* Action buttons */}
-          <div className="p-3 bg-white border-t border-slate-200 flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="text-xs text-slate-600 hover:text-slate-900 font-medium px-2 py-1"
-            >
-              {language === "en" ? "Change / Retake" : "बदलें / दोबारा लें"}
-            </button>
+          {/* Status Bar */}
+          <div className="p-3 bg-white border-t border-slate-200 flex items-center justify-between text-xs">
+            <div className="flex items-center gap-1.5 text-slate-600 truncate">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span className="truncate">
+                {isAnalyzing ? scanStep : "Ready for digitization & structuring"}
+              </span>
+            </div>
 
             <button
-              id="btn-analyze-ledger"
               type="button"
-              disabled={!selectedImage || isAnalyzing}
+              id="btn-analyze-ledger"
+              disabled={isAnalyzing || !selectedImage}
               onClick={handleAnalyzeLedger}
-              className="bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold text-xs px-5 py-2.5 rounded-xl shadow-md transition-all active:scale-95 flex items-center gap-1.5"
+              className={`font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow-xs transition-all shrink-0 ${
+                isAnalyzing
+                  ? "bg-slate-200 text-slate-400 cursor-not-allowed"
+                  : "bg-emerald-700 hover:bg-emerald-800 text-white active:scale-95 cursor-pointer"
+              }`}
             >
               {isAnalyzing ? (
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                <>
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  <span>Scanning...</span>
+                </>
               ) : (
-                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                <>
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Extract Records (OCR)</span>
+                </>
               )}
-              <span>{isAnalyzing ? "Extracting Entries..." : "Analyze Ledger with AI"}</span>
             </button>
           </div>
         </div>
-      </div>
-
-      {/* Principle Reminder Box */}
-      <div className="p-3.5 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900 flex items-center gap-2">
-        <AlertCircle className="w-4 h-4 text-blue-600 shrink-0" />
-        <span>
-          <strong>Responsible AI Principle:</strong> Optical character recognition on handwritten ink can have variations. We never blindly calculate loans from OCR—you will review and confirm all extracted entries on the next screen.
-        </span>
       </div>
     </div>
   );
